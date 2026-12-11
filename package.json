@@ -1,0 +1,20 @@
+{
+  "name": "deadzone-last-survivors",
+  "version": "0.1.0",
+  "private": true,
+  "description": "DEADZONE: LAST SURVIVORS - Top-down 2D multiplayer zombie survival game (Foundation)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "phaser": "^3.90.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}
