@@ -1,14 +1,26 @@
 import Phaser from 'phaser';
 import { THEME } from '@/config/theme';
+import { WEAPON_CONFIGS, WEAPON_ORDER } from '@/config/weaponConfig';
+import type { WeaponConfig, WeaponId, WeaponRuntimeState, WeaponSlotIndex } from '@/types/game.types';
 
 export interface HudCallbacks {
   onMenuRequested: () => void;
   onRetryRequested?: () => void;
+  onWeaponSelected?: (slot: WeaponSlotIndex) => void;
+  onInventoryToggle?: () => void;
+}
+
+interface WeaponPillEntry {
+  slot: WeaponSlotIndex;
+  id: WeaponId;
+  bg: Phaser.GameObjects.Rectangle;
+  label: Phaser.GameObjects.Text;
 }
 
 /**
  * Responsive screen-space HUD overlay displaying sector metadata,
- * player health bar, damage feedback, hostile count, and controls.
+ * player health bar, damage feedback, hostile count, active weapon/ammo,
+ * and adaptive controls hints.
  */
 export class HudOverlay {
   private readonly scene: Phaser.Scene;
@@ -23,13 +35,26 @@ export class HudOverlay {
   private readonly healthBarFill: Phaser.GameObjects.Rectangle;
   private readonly hostilesText: Phaser.GameObjects.Text;
 
+  private readonly weaponPanel: Phaser.GameObjects.Container;
+  private readonly weaponBg: Phaser.GameObjects.Rectangle;
+  private readonly weaponNameText: Phaser.GameObjects.Text;
+  private readonly ammoText: Phaser.GameObjects.Text;
+  private readonly reloadStatusText: Phaser.GameObjects.Text;
+  private readonly reloadBarBg: Phaser.GameObjects.Rectangle;
+  private readonly reloadBarFill: Phaser.GameObjects.Rectangle;
+  private readonly weaponPills: WeaponPillEntry[] = [];
+
   private readonly damageVignette: Phaser.GameObjects.Rectangle;
   private readonly menuButton: Phaser.GameObjects.Container;
+  private readonly invButton: Phaser.GameObjects.Container;
+  private readonly interactionPromptText: Phaser.GameObjects.Text;
+  private readonly pickupToastText: Phaser.GameObjects.Text;
   private readonly hintText: Phaser.GameObjects.Text;
   private downOverlay?: Phaser.GameObjects.Container;
 
   private currentBarMaxWidth = 224;
   private lastHealthRatio = 1;
+  private weaponBarWidth = 224;
 
   constructor(scene: Phaser.Scene, callbacks: HudCallbacks) {
     this.scene = scene;
@@ -71,7 +96,7 @@ export class HudOverlay {
       .rectangle(13, 49, this.currentBarMaxWidth - 2, 8, THEME.colors.healthGood, 1)
       .setOrigin(0, 0);
 
-    this.hostilesText = scene.add.text(12, 66, 'HOSTILES: 0 / 20', {
+    this.hostilesText = scene.add.text(12, 66, 'HOSTILES: 0 / 20  |  COINS: 0', {
       fontFamily: THEME.fonts.mono,
       fontSize: '11px',
       color: THEME.hex.accentDanger,
@@ -93,6 +118,88 @@ export class HudOverlay {
         this.hostilesText,
         this.telemetryText,
       ])
+      .setScrollFactor(0)
+      .setDepth(90);
+
+    // Weapon & Ammo Panel
+    this.weaponBg = scene.add
+      .rectangle(0, 0, 260, 86, THEME.colors.bgSecondary, 0.84)
+      .setOrigin(0, 0)
+      .setStrokeStyle(1, THEME.colors.steelBorder, 0.9);
+
+    this.weaponNameText = scene.add.text(12, 10, 'M9 TACTICAL PISTOL', {
+      fontFamily: THEME.fonts.mono,
+      fontSize: '11px',
+      fontStyle: 'bold',
+      color: THEME.hex.accentWarning,
+    });
+
+    this.ammoText = scene.add.text(12, 28, '12 / 84', {
+      fontFamily: THEME.fonts.mono,
+      fontSize: '20px',
+      fontStyle: 'bold',
+      color: THEME.hex.textPrimary,
+    });
+
+    this.reloadStatusText = scene.add
+      .text(248, 34, '', {
+        fontFamily: THEME.fonts.mono,
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: THEME.hex.accentWarning,
+      })
+      .setOrigin(1, 0);
+
+    this.reloadBarBg = scene.add
+      .rectangle(12, 54, this.weaponBarWidth, 4, 0x1b222c, 1)
+      .setOrigin(0, 0)
+      .setVisible(false);
+
+    this.reloadBarFill = scene.add
+      .rectangle(12, 54, 0, 4, THEME.colors.hazardYellow, 1)
+      .setOrigin(0, 0)
+      .setVisible(false);
+
+    const weaponChildren: Phaser.GameObjects.GameObject[] = [
+      this.weaponBg,
+      this.weaponNameText,
+      this.ammoText,
+      this.reloadStatusText,
+      this.reloadBarBg,
+      this.reloadBarFill,
+    ];
+
+    WEAPON_ORDER.forEach((id, index) => {
+      const cfg = WEAPON_CONFIGS[id];
+      const pillWidth = 74;
+      const px = 12 + index * (pillWidth + 6);
+      const py = 62;
+
+      const bg = scene.add
+        .rectangle(px, py, pillWidth, 18, THEME.colors.bgPrimary, 0.9)
+        .setOrigin(0, 0)
+        .setStrokeStyle(1, THEME.colors.steelBorder, 0.85)
+        .setInteractive({ useHandCursor: true });
+
+      const label = scene.add
+        .text(px + pillWidth / 2, py + 9, `${cfg.slot} ${cfg.shortLabel}`, {
+          fontFamily: THEME.fonts.mono,
+          fontSize: '10px',
+          fontStyle: 'bold',
+          color: THEME.hex.textMuted,
+        })
+        .setOrigin(0.5);
+
+      bg.on('pointerup', () => {
+        this.callbacks.onWeaponSelected?.(cfg.slot);
+      });
+
+      this.weaponPills.push({ slot: cfg.slot, id, bg, label });
+      weaponChildren.push(bg, label);
+    });
+
+    this.weaponPanel = scene.add
+      .container(16, 0, weaponChildren)
       .setScrollFactor(0)
       .setDepth(90);
 
@@ -126,11 +233,72 @@ export class HudOverlay {
       .setScrollFactor(0)
       .setDepth(90);
 
-    // Bottom movement hint
+    // Top-right Inventory toggle button
+    const invBg = scene.add
+      .rectangle(0, 0, 74, 36, THEME.colors.bgSecondary, 0.88)
+      .setStrokeStyle(1.5, THEME.colors.hazardYellow, 0.85)
+      .setInteractive({ useHandCursor: true });
+
+    const invLabel = scene.add
+      .text(0, 0, 'INV', {
+        fontFamily: THEME.fonts.mono,
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: THEME.hex.accentWarning,
+      })
+      .setOrigin(0.5);
+
+    invBg.on('pointerover', () => {
+      invBg.setFillStyle(THEME.colors.hazardYellow, 0.25);
+    });
+    invBg.on('pointerout', () => {
+      invBg.setFillStyle(THEME.colors.bgSecondary, 0.88);
+    });
+    invBg.on('pointerup', () => {
+      callbacks.onInventoryToggle?.();
+    });
+
+    this.invButton = scene.add
+      .container(0, 0, [invBg, invLabel])
+      .setScrollFactor(0)
+      .setDepth(90);
+
+    // Nearby interaction prompt
+    this.interactionPromptText = scene.add
+      .text(0, 0, '', {
+        fontFamily: THEME.fonts.mono,
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+        backgroundColor: 'rgba(17, 22, 29, 0.9)',
+        padding: { x: 12, y: 7 },
+      })
+      .setOrigin(0.5, 1)
+      .setScrollFactor(0)
+      .setDepth(92)
+      .setVisible(false);
+
+    // Pickup notification toast
+    this.pickupToastText = scene.add
+      .text(0, 0, '', {
+        fontFamily: THEME.fonts.mono,
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#56d364',
+        backgroundColor: 'rgba(9, 12, 16, 0.85)',
+        padding: { x: 12, y: 6 },
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(93)
+      .setAlpha(0)
+      .setVisible(false);
+
+    // Bottom movement & combat hint
     const isTouchDevice = scene.sys.game.device.input.touch;
     const hintLabel = isTouchDevice
-      ? 'MOVE: WASD / ARROWS  |  TOUCH & DRAG JOYSTICK'
-      : 'MOVE: W A S D  OR  ARROW KEYS';
+      ? 'LEFT DRAG: MOVE  |  RIGHT: FIRE / RELOAD / PICKUP'
+      : 'WASD: MOVE | MOUSE/SPACE: SHOOT | R: RELOAD | E: PICKUP | I: INV | 1-3: WEAPONS';
 
     this.hintText = scene.add
       .text(0, 0, hintLabel, {
@@ -161,8 +329,81 @@ export class HudOverlay {
     this.applyHealthBarFill(ratio);
   }
 
-  public updateHostiles(activeCount: number, maxCount: number): void {
-    this.hostilesText.setText(`HOSTILES: ${activeCount} / ${maxCount}`);
+  public updateHostilesAndCoins(activeCount: number, maxCount: number, coins: number): void {
+    this.hostilesText.setText(`HOSTILES: ${activeCount} / ${maxCount}  |  COINS: ${coins}`);
+  }
+
+  public setInteractionPrompt(promptText: string | null): void {
+    if (!promptText) {
+      this.interactionPromptText.setVisible(false);
+      return;
+    }
+
+    this.interactionPromptText.setText(promptText).setVisible(true);
+  }
+
+  public showPickupNotification(message: string, hexColor: string): void {
+    this.scene.tweens.killTweensOf(this.pickupToastText);
+    const startY = this.scene.scale.height * 0.34;
+    this.pickupToastText
+      .setPosition(this.scene.scale.width / 2, startY)
+      .setText(message)
+      .setColor(hexColor)
+      .setAlpha(1)
+      .setVisible(true);
+
+    this.scene.tweens.add({
+      targets: this.pickupToastText,
+      y: startY - 26,
+      alpha: 0,
+      duration: 1250,
+      ease: 'Quad.easeOut',
+      onComplete: () => {
+        this.pickupToastText.setVisible(false);
+      },
+    });
+  }
+
+  public updateWeaponState(config: WeaponConfig, state: WeaponRuntimeState): void {
+    this.weaponNameText.setText(config.name);
+    this.ammoText.setText(`${state.ammoInMag} / ${state.reserveAmmo}`);
+
+    if (state.isReloading) {
+      this.ammoText.setColor(THEME.hex.accentWarning);
+      this.reloadStatusText.setText('RELOADING...');
+      this.reloadBarBg.setVisible(true);
+      this.reloadBarFill
+        .setVisible(true)
+        .setSize(this.weaponBarWidth * state.reloadProgress, 4);
+    } else {
+      this.reloadBarBg.setVisible(false);
+      this.reloadBarFill.setVisible(false);
+
+      if (state.ammoInMag === 0) {
+        this.ammoText.setColor(THEME.hex.accentDanger);
+        this.reloadStatusText.setText(state.reserveAmmo > 0 ? 'PRESS R' : 'NO AMMO');
+      } else if (state.ammoInMag <= Math.ceil(config.magazineCapacity * 0.25)) {
+        this.ammoText.setColor(THEME.hex.accentWarning);
+        this.reloadStatusText.setText('LOW MAG');
+      } else {
+        this.ammoText.setColor(THEME.hex.textPrimary);
+        this.reloadStatusText.setText('');
+      }
+    }
+
+    for (const pill of this.weaponPills) {
+      const selected = pill.id === config.id;
+      pill.bg.setFillStyle(
+        selected ? THEME.colors.hazardYellow : THEME.colors.bgPrimary,
+        selected ? 0.25 : 0.9,
+      );
+      pill.bg.setStrokeStyle(
+        1,
+        selected ? THEME.colors.hazardYellow : THEME.colors.steelBorder,
+        0.95,
+      );
+      pill.label.setColor(selected ? THEME.hex.accentWarning : THEME.hex.textMuted);
+    }
   }
 
   public flashDamage(): void {
@@ -239,8 +480,30 @@ export class HudOverlay {
     this.telemetryText.setFontSize(compact ? 10 : 11);
 
     this.menuButton.setPosition(width - margin - 48, margin + 18);
+    this.invButton.setPosition(width - margin - 140, margin + 18);
+
+    // Keep weapon HUD out of the way of mobile VirtualJoystick & touch combat buttons
+    if (width < 680) {
+      this.weaponPanel.setPosition(width - margin - 234, margin + 44);
+      this.weaponPanel.setScale(compact ? 0.82 : 0.9);
+    } else {
+      this.weaponPanel.setScale(1);
+      this.weaponPanel.setPosition(margin, height - margin - 86);
+    }
+
+    this.interactionPromptText.setPosition(
+      width / 2,
+      width < 680 ? height - 120 : height - margin - 34,
+    );
+    this.interactionPromptText.setFontSize(compact ? 11 : 13);
+
     this.hintText.setPosition(width / 2, height - margin);
     this.hintText.setFontSize(compact ? 10 : 12);
+    if (width < 680) {
+      this.hintText.setVisible(false);
+    } else {
+      this.hintText.setVisible(true);
+    }
 
     if (this.downOverlay) {
       this.downOverlay.setPosition(width / 2, height / 2);

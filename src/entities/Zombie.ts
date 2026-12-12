@@ -9,6 +9,7 @@ import {
 } from '@/types/game.types';
 
 export interface ZombieLifecycleCallbacks {
+  onDeathStarted?: (zombie: Zombie) => void;
   onDeathFinished?: (zombie: Zombie) => void;
 }
 
@@ -26,6 +27,7 @@ export class Zombie extends Phaser.Physics.Arcade.Sprite {
   private readonly hpBarGfx: Phaser.GameObjects.Graphics;
   private hitFlashTimer?: Phaser.Time.TimerEvent;
   private lastAttackAtMs = -Infinity;
+  private knockbackUntilMs = 0;
   private deathStarted = false;
 
   constructor(
@@ -72,6 +74,11 @@ export class Zombie extends Phaser.Physics.Arcade.Sprite {
       return;
     }
 
+    if (this.scene && this.scene.time.now < this.knockbackUntilMs) {
+      this.syncHealthBar();
+      return;
+    }
+
     const body = this.body as Phaser.Physics.Arcade.Body;
     const dx = targetX - this.x;
     const dy = targetY - this.y;
@@ -91,6 +98,11 @@ export class Zombie extends Phaser.Physics.Arcade.Sprite {
 
   public stopAndFace(targetX: number, targetY: number, deltaMs: number): void {
     if (!this.isAlive) {
+      return;
+    }
+
+    if (this.scene && this.scene.time.now < this.knockbackUntilMs) {
+      this.syncHealthBar();
       return;
     }
 
@@ -140,6 +152,16 @@ export class Zombie extends Phaser.Physics.Arcade.Sprite {
 
   public takeDamage(amount: number): number {
     return this.health.applyDamage(amount);
+  }
+
+  public applyKnockback(dirX: number, dirY: number, impulse: number, nowMs: number): void {
+    if (!this.isAlive || impulse <= 0) {
+      return;
+    }
+
+    const body = this.body as Phaser.Physics.Arcade.Body;
+    body.setVelocity(dirX * impulse, dirY * impulse);
+    this.knockbackUntilMs = nowMs + 75;
   }
 
   public toSnapshot(): ZombieSnapshot {
@@ -206,6 +228,7 @@ export class Zombie extends Phaser.Physics.Arcade.Sprite {
     this.deathStarted = true;
     this.aiState = 'dead';
     this.hpBarGfx.setVisible(false);
+    this.lifecycle.onDeathStarted?.(this);
 
     const body = this.body as Phaser.Physics.Arcade.Body | undefined;
     if (body) {

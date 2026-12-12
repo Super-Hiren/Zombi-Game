@@ -13,6 +13,12 @@ export function generateProceduralTextures(scene: Phaser.Scene): void {
   createCrateTexture(scene);
   createBarrierTexture(scene);
   createFlashlightConeTexture(scene);
+  createBulletTracerTexture(scene);
+  createMuzzleFlashTexture(scene);
+  createParticleDotTexture(scene);
+  createWeaponTextures(scene);
+  createLootTextures(scene);
+  createLootContainerTextures(scene);
 }
 
 function createGroundAsphaltTexture(scene: Phaser.Scene): void {
@@ -245,4 +251,215 @@ function createFlashlightConeTexture(scene: Phaser.Scene): void {
 
   gfx.generateTexture(TEXTURE_KEYS.FLASHLIGHT_CONE, width, height);
   gfx.destroy();
+}
+
+function createBulletTracerTexture(scene: Phaser.Scene): void {
+  if (scene.textures.exists(TEXTURE_KEYS.BULLET_TRACER)) {
+    return;
+  }
+
+  const width = 22;
+  const height = 8;
+  const gfx = scene.make.graphics({ x: 0, y: 0 }, false);
+
+  // Soft outer tracer trail
+  gfx.fillStyle(0xffffff, 0.35);
+  gfx.fillRoundedRect(0, 1, width - 2, height - 2, 3);
+
+  // Bright core slug
+  gfx.fillStyle(0xffffff, 1);
+  gfx.fillRoundedRect(6, 2, width - 6, height - 4, 2);
+
+  gfx.generateTexture(TEXTURE_KEYS.BULLET_TRACER, width, height);
+  gfx.destroy();
+}
+
+function createMuzzleFlashTexture(scene: Phaser.Scene): void {
+  if (scene.textures.exists(TEXTURE_KEYS.MUZZLE_FLASH)) {
+    return;
+  }
+
+  const size = 40;
+  const cy = size / 2;
+  const gfx = scene.make.graphics({ x: 0, y: 0 }, false);
+
+  gfx.fillStyle(THEME.colors.muzzleFlash, 0.45);
+  gfx.fillTriangle(2, cy, 38, cy - 13, 38, cy + 13);
+
+  gfx.fillStyle(0xfff4d2, 0.9);
+  gfx.fillTriangle(2, cy, 28, cy - 6, 28, cy + 6);
+  gfx.fillCircle(6, cy, 5);
+
+  gfx.generateTexture(TEXTURE_KEYS.MUZZLE_FLASH, size, size);
+  gfx.destroy();
+}
+
+function createParticleDotTexture(scene: Phaser.Scene): void {
+  if (scene.textures.exists(TEXTURE_KEYS.PARTICLE_DOT)) {
+    return;
+  }
+
+  const size = 10;
+  const gfx = scene.make.graphics({ x: 0, y: 0 }, false);
+  gfx.fillStyle(0xffffff, 1);
+  gfx.fillCircle(size / 2, size / 2, 4);
+  gfx.generateTexture(TEXTURE_KEYS.PARTICLE_DOT, size, size);
+  gfx.destroy();
+}
+
+function createWeaponTextures(scene: Phaser.Scene): void {
+  // Pistol barrel silhouette
+  if (!scene.textures.exists(TEXTURE_KEYS.WEAPON_PISTOL)) {
+    const gfx = scene.make.graphics({ x: 0, y: 0 }, false);
+    gfx.fillStyle(THEME.colors.weaponMetal, 1);
+    gfx.fillRoundedRect(0, 3, 14, 4, 1);
+    gfx.lineStyle(1, 0x0b0e12, 1);
+    gfx.strokeRoundedRect(0, 3, 14, 4, 1);
+    gfx.generateTexture(TEXTURE_KEYS.WEAPON_PISTOL, 16, 10);
+    gfx.destroy();
+  }
+
+  // Shotgun barrel + pump/stock silhouette
+  if (!scene.textures.exists(TEXTURE_KEYS.WEAPON_SHOTGUN)) {
+    const gfx = scene.make.graphics({ x: 0, y: 0 }, false);
+    gfx.fillStyle(THEME.colors.weaponWood, 1);
+    gfx.fillRoundedRect(0, 2, 10, 6, 1.5);
+    gfx.fillStyle(THEME.colors.weaponMetal, 1);
+    gfx.fillRect(9, 3, 15, 4);
+    gfx.lineStyle(1, 0x0b0e12, 1);
+    gfx.strokeRect(0, 2, 24, 6);
+    gfx.generateTexture(TEXTURE_KEYS.WEAPON_SHOTGUN, 26, 10);
+    gfx.destroy();
+  }
+
+  // Tactical rifle receiver + extended barrel
+  if (!scene.textures.exists(TEXTURE_KEYS.WEAPON_RIFLE)) {
+    const gfx = scene.make.graphics({ x: 0, y: 0 }, false);
+    gfx.fillStyle(0x1f252d, 1);
+    gfx.fillRoundedRect(0, 2, 14, 6, 1.5);
+    gfx.fillStyle(THEME.colors.weaponMetal, 1);
+    gfx.fillRect(13, 3.5, 13, 3);
+    gfx.fillStyle(0x4a5564, 1);
+    gfx.fillRect(5, 3, 6, 4);
+    gfx.generateTexture(TEXTURE_KEYS.WEAPON_RIFLE, 28, 10);
+    gfx.destroy();
+  }
+}
+
+function createLootTextures(scene: Phaser.Scene): void {
+  // Pistol ammo box (compact brass/olive box)
+  if (!scene.textures.exists(TEXTURE_KEYS.LOOT_PISTOL_AMMO)) {
+    const gfx = scene.make.graphics({ x: 0, y: 0 }, false);
+    gfx.fillStyle(0x000000, 0.35);
+    gfx.fillRoundedRect(5, 7, 22, 18, 3);
+    gfx.fillStyle(0x363d2c, 1);
+    gfx.fillRoundedRect(3, 4, 22, 18, 3);
+    gfx.fillStyle(THEME.colors.lootPistol, 1);
+    gfx.fillRect(6, 9, 16, 4);
+    gfx.lineStyle(1.5, 0x11161d, 1);
+    gfx.strokeRoundedRect(3, 4, 22, 18, 3);
+    gfx.generateTexture(TEXTURE_KEYS.LOOT_PISTOL_AMMO, 28, 28);
+    gfx.destroy();
+  }
+
+  // Shotgun shells box (orange/crimson box with twin shell stripes)
+  if (!scene.textures.exists(TEXTURE_KEYS.LOOT_SHOTGUN_AMMO)) {
+    const gfx = scene.make.graphics({ x: 0, y: 0 }, false);
+    gfx.fillStyle(0x000000, 0.35);
+    gfx.fillRoundedRect(5, 7, 22, 18, 3);
+    gfx.fillStyle(0x47281e, 1);
+    gfx.fillRoundedRect(3, 4, 22, 18, 3);
+    gfx.fillStyle(THEME.colors.lootShotgun, 1);
+    gfx.fillRect(7, 7, 5, 11);
+    gfx.fillRect(15, 7, 5, 11);
+    gfx.lineStyle(1.5, 0x11161d, 1);
+    gfx.strokeRoundedRect(3, 4, 22, 18, 3);
+    gfx.generateTexture(TEXTURE_KEYS.LOOT_SHOTGUN_AMMO, 28, 28);
+    gfx.destroy();
+  }
+
+  // Rifle ammo mag/box (steel slate + cyan band)
+  if (!scene.textures.exists(TEXTURE_KEYS.LOOT_RIFLE_AMMO)) {
+    const gfx = scene.make.graphics({ x: 0, y: 0 }, false);
+    gfx.fillStyle(0x000000, 0.35);
+    gfx.fillRoundedRect(5, 7, 22, 18, 3);
+    gfx.fillStyle(0x283645, 1);
+    gfx.fillRoundedRect(3, 4, 22, 18, 3);
+    gfx.fillStyle(THEME.colors.lootRifle, 1);
+    gfx.fillRect(6, 8, 16, 3);
+    gfx.fillRect(6, 13, 16, 3);
+    gfx.lineStyle(1.5, 0x0f141a, 1);
+    gfx.strokeRoundedRect(3, 4, 22, 18, 3);
+    gfx.generateTexture(TEXTURE_KEYS.LOOT_RIFLE_AMMO, 28, 28);
+    gfx.destroy();
+  }
+
+  // Field Medkit (dark case + crisp green/white medical cross)
+  if (!scene.textures.exists(TEXTURE_KEYS.LOOT_MEDKIT)) {
+    const gfx = scene.make.graphics({ x: 0, y: 0 }, false);
+    gfx.fillStyle(0x000000, 0.35);
+    gfx.fillRoundedRect(4, 6, 24, 20, 4);
+    gfx.fillStyle(0xd9e1e8, 1);
+    gfx.fillRoundedRect(2, 3, 24, 20, 4);
+    gfx.lineStyle(2, 0x1d2630, 1);
+    gfx.strokeRoundedRect(2, 3, 24, 20, 4);
+    gfx.fillStyle(THEME.colors.lootMedkit, 1);
+    gfx.fillRect(12, 7, 4, 12);
+    gfx.fillRect(8, 11, 12, 4);
+    gfx.generateTexture(TEXTURE_KEYS.LOOT_MEDKIT, 30, 30);
+    gfx.destroy();
+  }
+
+  // Scrap Coins cluster
+  if (!scene.textures.exists(TEXTURE_KEYS.LOOT_COIN)) {
+    const gfx = scene.make.graphics({ x: 0, y: 0 }, false);
+    gfx.fillStyle(0x000000, 0.35);
+    gfx.fillCircle(15, 16, 9);
+    gfx.fillStyle(0xb8861c, 1);
+    gfx.fillCircle(12, 14, 7);
+    gfx.fillStyle(THEME.colors.lootCoin, 1);
+    gfx.fillCircle(16, 12, 7);
+    gfx.lineStyle(1.5, 0x5c4209, 1);
+    gfx.strokeCircle(16, 12, 7);
+    gfx.fillStyle(0xfff1a8, 0.85);
+    gfx.fillCircle(14, 10, 2);
+    gfx.generateTexture(TEXTURE_KEYS.LOOT_COIN, 28, 28);
+    gfx.destroy();
+  }
+}
+
+function createLootContainerTextures(scene: Phaser.Scene): void {
+  // Closed military supply container (54x42)
+  if (!scene.textures.exists(TEXTURE_KEYS.CONTAINER_SUPPLY_CLOSED)) {
+    const gfx = scene.make.graphics({ x: 0, y: 0 }, false);
+    gfx.fillStyle(0x000000, 0.42);
+    gfx.fillRoundedRect(4, 6, 48, 36, 5);
+    gfx.fillStyle(THEME.colors.containerSupply, 1);
+    gfx.fillRoundedRect(2, 2, 48, 36, 5);
+    gfx.lineStyle(2, 0x151a16, 1);
+    gfx.strokeRoundedRect(2, 2, 48, 36, 5);
+    // Reinforced straps & latches
+    gfx.fillStyle(0x252c26, 1);
+    gfx.fillRect(10, 3, 6, 34);
+    gfx.fillRect(36, 3, 6, 34);
+    gfx.fillStyle(THEME.colors.hazardYellow, 0.9);
+    gfx.fillRect(21, 16, 10, 8);
+    gfx.generateTexture(TEXTURE_KEYS.CONTAINER_SUPPLY_CLOSED, 54, 44);
+    gfx.destroy();
+  }
+
+  // Opened/looted supply container
+  if (!scene.textures.exists(TEXTURE_KEYS.CONTAINER_SUPPLY_OPEN)) {
+    const gfx = scene.make.graphics({ x: 0, y: 0 }, false);
+    gfx.fillStyle(0x000000, 0.3);
+    gfx.fillRoundedRect(4, 6, 48, 36, 5);
+    gfx.fillStyle(0x232824, 1);
+    gfx.fillRoundedRect(2, 2, 48, 36, 5);
+    gfx.fillStyle(0x131614, 1);
+    gfx.fillRoundedRect(7, 7, 38, 26, 3);
+    gfx.lineStyle(2, 0x38413a, 0.85);
+    gfx.strokeRoundedRect(2, 2, 48, 36, 5);
+    gfx.generateTexture(TEXTURE_KEYS.CONTAINER_SUPPLY_OPEN, 54, 44);
+    gfx.destroy();
+  }
 }

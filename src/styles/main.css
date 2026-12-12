@@ -34,3 +34,294 @@ body {
   display: block;
   touch-action: none;
 }
+
+/* Online Co-op Lobby Modal (MainMenuScene overlay) */
+.dz-lobby-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(6, 9, 13, 0.8);
+  backdrop-filter: blur(4px);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.dz-lobby-card {
+  width: 100%;
+  max-width: 460px;
+  max-height: 92dvh;
+  overflow-y: auto;
+  background: #0d1117;
+  border: 1px solid #30363d;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
+  border-radius: 8px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dz-lobby-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid #21262d;
+  padding-bottom: 12px;
+}
+
+.dz-lobby-title {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  color: #e6edf3;
+}
+
+.dz-lobby-server {
+  margin-top: 4px;
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 11px;
+  color: #8b949e;
+  word-break: break-all;
+}
+
+.dz-lobby-error {
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid #e04f4f;
+  background: rgba(185, 56, 56, 0.18);
+  color: #ffb3b3;
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 12px;
+}
+
+.dz-lobby-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dz-lobby-section[hidden],
+.dz-lobby-error[hidden] {
+  display: none;
+}
+
+.dz-field-label {
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #d99b26;
+}
+
+.dz-input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid #30363d;
+  background: #161b22;
+  color: #e6edf3;
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 14px;
+  outline: none;
+}
+
+.dz-input:focus {
+  border-color: #d99b26;
+}
+
+.dz-input-code {
+  text-transform: uppercase;
+  letter-spacing: 2px;
+}
+
+.dz-join-row {
+  display: flex;
+  gap: 8px;
+}
+
+.dz-join-row .dz-input {
+  flex: 1;
+}
+
+.dz-divider {
+  text-align: center;
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 11px;
+  color: #6e7681;
+  margin: 4px 0;
+}
+
+.dz-btn {
+  border: 1px solid #30363d;
+  border-radius: 6px;
+  padding: 10px 14px;
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  color: #e6edf3;
+  cursor: pointer;
+  transition: filter 0.15s ease, opacity 0.15s ease;
+}
+
+.dz-btn:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+
+.dz-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.dz-btn-primary {
+  background: #b93838;
+  border-color: #e04f4f;
+  color: #ffffff;
+}
+
+.dz-btn-secondary {
+  background: #1f2a38;
+  border-color: #58a6ff;
+  white-space: nowrap;
+}
+
+.dz-btn-danger {
+  background: rgba(185, 56, 56, 0.2);
+  border-color: #e04f4f;
+  color: #ff9c9c;
+}
+
+.dz-btn-ghost {
+  background: #161b22;
+  border-color: #30363d;
+  color: #8b949e;
+}
+
+.dz-btn-xs {
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+.dz-room-meta {
+  background: #161b22;
+  border: 1px solid #30363d;
+  border-radius: 6px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dz-code-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dz-code-caption {
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 11px;
+  color: #8b949e;
+}
+
+.dz-code-value {
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  color: #d99b26;
+}
+
+.dz-room-stats {
+  display: flex;
+  justify-content: space-between;
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 12px;
+  color: #e6edf3;
+}
+
+.dz-player-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dz-player-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #161b22;
+  border: 1px solid #262c36;
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 13px;
+}
+
+.dz-player-name {
+  color: #e6edf3;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dz-player-badges {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.dz-badge {
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.dz-badge-muted {
+  background: #21262d;
+  color: #8b949e;
+}
+
+.dz-badge-host {
+  background: rgba(217, 155, 38, 0.2);
+  color: #d99b26;
+  border: 1px solid rgba(217, 155, 38, 0.5);
+}
+
+.dz-badge-self {
+  background: rgba(63, 185, 80, 0.18);
+  color: #56d364;
+  border: 1px solid rgba(63, 185, 80, 0.5);
+}
+
+.dz-sync-note {
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #8b949e;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(88, 166, 255, 0.08);
+  border: 1px solid rgba(88, 166, 255, 0.28);
+}
+
+@media (max-width: 480px) {
+  .dz-lobby-card {
+    padding: 14px;
+  }
+
+  .dz-join-row {
+    flex-direction: column;
+  }
+}

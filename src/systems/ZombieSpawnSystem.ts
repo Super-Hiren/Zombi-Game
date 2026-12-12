@@ -20,10 +20,12 @@ export class ZombieSpawnSystem {
   private readonly zombieConfig: ZombieConfig;
   private readonly spawnConfig: ZombieSpawnConfig;
   private readonly staticProps: Phaser.Physics.Arcade.StaticGroup;
+  private readonly extraObstacleGroups: readonly Phaser.Physics.Arcade.StaticGroup[];
 
   private activeZombies: Zombie[] = [];
   private nextId = 1;
   private spawnElapsedMs = 0;
+  private onZombieDeath?: (zombie: Zombie) => void;
 
   constructor(
     scene: Phaser.Scene,
@@ -31,12 +33,16 @@ export class ZombieSpawnSystem {
     zombieConfig: ZombieConfig,
     spawnConfig: ZombieSpawnConfig,
     staticProps: Phaser.Physics.Arcade.StaticGroup,
+    onZombieDeath?: (zombie: Zombie) => void,
+    extraObstacleGroups: readonly Phaser.Physics.Arcade.StaticGroup[] = [],
   ) {
     this.scene = scene;
     this.world = world;
     this.zombieConfig = zombieConfig;
     this.spawnConfig = spawnConfig;
     this.staticProps = staticProps;
+    this.onZombieDeath = onZombieDeath;
+    this.extraObstacleGroups = extraObstacleGroups;
 
     this.group = scene.physics.add.group({
       runChildUpdate: false,
@@ -80,6 +86,7 @@ export class ZombieSpawnSystem {
 
     const id = `zombie-${this.nextId++}`;
     const zombie = new Zombie(this.scene, id, pos.x, pos.y, this.zombieConfig, {
+      onDeathStarted: (deadZombie) => this.onZombieDeath?.(deadZombie),
       onDeathFinished: (deadZombie) => this.removeZombie(deadZombie),
     });
 
@@ -168,18 +175,21 @@ export class ZombieSpawnSystem {
       return false;
     }
 
-    // Avoid spawning inside static obstacles
+    // Avoid spawning inside static obstacles or supply containers
     const clearance = this.spawnConfig.propClearanceRadius;
-    const propChildren = this.staticProps.getChildren() as Phaser.Physics.Arcade.Image[];
-    for (const prop of propChildren) {
-      const bounds = prop.getBounds();
-      if (
-        x >= bounds.left - clearance &&
-        x <= bounds.right + clearance &&
-        y >= bounds.top - clearance &&
-        y <= bounds.bottom + clearance
-      ) {
-        return false;
+    const obstacleGroups = [this.staticProps, ...this.extraObstacleGroups];
+    for (const group of obstacleGroups) {
+      const propChildren = group.getChildren() as Phaser.Physics.Arcade.Image[];
+      for (const prop of propChildren) {
+        const bounds = prop.getBounds();
+        if (
+          x >= bounds.left - clearance &&
+          x <= bounds.right + clearance &&
+          y >= bounds.top - clearance &&
+          y <= bounds.bottom + clearance
+        ) {
+          return false;
+        }
       }
     }
 

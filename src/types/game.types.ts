@@ -19,6 +19,19 @@ export const TEXTURE_KEYS = {
   CRATE_PROP: 'crate-prop',
   BARRIER_PROP: 'barrier-prop',
   FLASHLIGHT_CONE: 'flashlight-cone',
+  BULLET_TRACER: 'bullet-tracer',
+  MUZZLE_FLASH: 'muzzle-flash',
+  PARTICLE_DOT: 'particle-dot',
+  WEAPON_PISTOL: 'weapon-pistol',
+  WEAPON_SHOTGUN: 'weapon-shotgun',
+  WEAPON_RIFLE: 'weapon-rifle',
+  LOOT_PISTOL_AMMO: 'loot-pistol-ammo',
+  LOOT_SHOTGUN_AMMO: 'loot-shotgun-ammo',
+  LOOT_RIFLE_AMMO: 'loot-rifle-ammo',
+  LOOT_MEDKIT: 'loot-medkit',
+  LOOT_COIN: 'loot-coin',
+  CONTAINER_SUPPLY_CLOSED: 'container-supply-closed',
+  CONTAINER_SUPPLY_OPEN: 'container-supply-open',
 } as const;
 
 export type TextureKey = (typeof TEXTURE_KEYS)[keyof typeof TEXTURE_KEYS];
@@ -107,6 +120,131 @@ export interface PropPlacement {
   y: number;
   kind: 'crate' | 'barrier';
   angleDeg?: number;
+}
+
+export type WeaponId = 'pistol' | 'shotgun' | 'rifle';
+
+export type WeaponSlotIndex = 1 | 2 | 3;
+
+export interface WeaponConfig {
+  id: WeaponId;
+  slot: WeaponSlotIndex;
+  name: string;
+  shortLabel: string;
+  damage: number;
+  fireRateMs: number;
+  bulletSpeed: number;
+  bulletRadius: number;
+  magazineCapacity: number;
+  startingReserveAmmo: number;
+  maxReserveAmmo: number;
+  reloadDurationMs: number;
+  pellets: number;
+  spreadDeg: number;
+  maxRangePx: number;
+  knockbackImpulse: number;
+  muzzleOffsetPx: number;
+  textureKey: TextureKey;
+  tracerTint: number;
+}
+
+export interface WeaponRuntimeState {
+  id: WeaponId;
+  ammoInMag: number;
+  reserveAmmo: number;
+  isReloading: boolean;
+  reloadProgress: number;
+}
+
+export interface WeaponSystemSnapshot {
+  activeWeaponId: WeaponId;
+  weapons: Record<WeaponId, WeaponRuntimeState>;
+}
+
+export interface WeaponFireEvent {
+  weapon: WeaponConfig;
+  anglesRad: number[];
+}
+
+export interface CombatInput {
+  aimWorldX: number | null;
+  aimWorldY: number | null;
+  hasExplicitAim: boolean;
+  fireHeld: boolean;
+  reloadPressed: boolean;
+  requestedWeaponSlot: WeaponSlotIndex | null;
+  pickupPressed: boolean;
+  useMedkitPressed: boolean;
+  toggleInventoryPressed: boolean;
+}
+
+export type LootItemType =
+  | 'pistol_ammo'
+  | 'shotgun_ammo'
+  | 'rifle_ammo'
+  | 'medkit'
+  | 'coin';
+
+export interface LootItemConfig {
+  type: LootItemType;
+  label: string;
+  shortLabel: string;
+  textureKey: TextureKey;
+  pickupRadius: number;
+  accentColor: number;
+  hexColor: string;
+  defaultQuantity: number;
+}
+
+export interface LootDropTableEntry {
+  type: LootItemType;
+  weight: number;
+  minQuantity: number;
+  maxQuantity: number;
+}
+
+export interface LootContainerSpec {
+  id: string;
+  x: number;
+  y: number;
+  kind: 'ammo_crate' | 'medical_cache' | 'supply_crate';
+  angleDeg?: number;
+}
+
+export interface LootItemSnapshot {
+  id: string;
+  type: LootItemType;
+  x: number;
+  y: number;
+  quantity: number;
+  collected: boolean;
+}
+
+export interface LootContainerSnapshot {
+  id: string;
+  kind: LootContainerSpec['kind'];
+  x: number;
+  y: number;
+  opened: boolean;
+}
+
+export interface InventoryItems {
+  medkit: number;
+  pistol_ammo: number;
+  shotgun_ammo: number;
+  rifle_ammo: number;
+}
+
+export interface InventorySnapshot {
+  coins: number;
+  items: InventoryItems;
+  collectedTotals: Record<LootItemType, number>;
+}
+
+export interface PickupOutcome {
+  accepted: boolean;
+  message: string;
+  hexColor: string;
 }
 
 export interface GameSettings {

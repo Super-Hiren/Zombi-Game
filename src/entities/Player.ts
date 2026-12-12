@@ -5,10 +5,13 @@ import {
   type HealthState,
   type MovementInput,
   type PlayerConfig,
+  type TextureKey,
+  type Vector2D,
 } from '@/types/game.types';
 
 export interface PlayerCallbacks {
   onDamaged?: (damageApplied: number, state: HealthState) => void;
+  onHealed?: (healApplied: number, state: HealthState) => void;
   onDeath?: (state: HealthState) => void;
 }
 
@@ -21,6 +24,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
   private readonly config: PlayerConfig;
   private readonly flashlightCone: Phaser.GameObjects.Image;
+  private readonly weaponSprite: Phaser.GameObjects.Image;
   private readonly callbacks: PlayerCallbacks;
   private hitFlashTimer?: Phaser.Time.TimerEvent;
   private targetAngle = 0;
@@ -59,8 +63,15 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       .setDepth(9)
       .setBlendMode(Phaser.BlendModes.ADD);
 
+    // Equipped weapon silhouette positioned at the survivor's hands
+    this.weaponSprite = scene.add
+      .image(x, y, TEXTURE_KEYS.WEAPON_PISTOL)
+      .setOrigin(0.15, 0.5)
+      .setDepth(11);
+
     this.health = new HealthComponent(config.maxHp, {
       onDamaged: (damageApplied, state) => this.handleDamaged(damageApplied, state),
+      onHealed: (healApplied, state) => this.handleHealed(healApplied, state),
       onDeath: (state) => this.handleDeath(state),
     });
   }
@@ -74,9 +85,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   /**
-   * Applies normalized movement input with smooth acceleration and facing rotation.
+   * Applies normalized movement input with smooth acceleration.
    */
-  public applyMovement(input: MovementInput, deltaMs: number): void {
+  public applyMovement(input: MovementInput): void {
     const body = this.body as Phaser.Physics.Arcade.Body;
     if (!this.isAlive) {
       body.setAcceleration(0, 0);
@@ -95,19 +106,69 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       if (body.velocity.lengthSq() > this.config.maxSpeed * this.config.maxSpeed) {
         body.velocity.normalize().scale(this.config.maxSpeed);
       }
-
-      this.targetAngle = Math.atan2(input.moveY, input.moveX);
-      const frameScale = Math.min(1, deltaMs / 16.6667);
-      this.rotation = Phaser.Math.Angle.RotateTo(
-        this.rotation,
-        this.targetAngle,
-        this.config.rotationLerp * frameScale,
-      );
     } else {
       body.setAcceleration(0, 0);
     }
 
     this.syncAttachments();
+  }
+
+  /**
+   * Rotates the survivor toward an explicit world aim coordinate (desktop mouse)
+   * or falls back to movement direction (touch / keyboard-only).
+   */
+  public applyAim(
+    aimWorldX: number | null,
+    aimWorldY: number | null,
+    movementInput: MovementInput,
+    deltaMs: number,
+  ): void {
+    if (!this.isAlive) {
+      return;
+    }
+
+    const frameScale = Math.min(1, deltaMs / 16.6667);
+
+    if (aimWorldX !== null && aimWorldY !== null) {
+      const dx = aimWorldX - this.x;
+      const dy = aimWorldY - this.y;
+      if (dx * dx + dy * dy > 4) {
+        this.targetAngle = Math.atan2(dy, dx);
+        this.rotation = Phaser.Math.Angle.RotateTo(
+          this.rotation,
+          this.targetAngle,
+          0.48 * frameScale,
+        );
+      }
+    } else if (Math.abs(movementInput.moveX) > 0.01 || Math.abs(movementInput.moveY) > 0.01) {
+      this.targetAngle = Math.atan2(movementInput.moveY, movementInput.moveX);
+      this.rotation = Phaser.Math.Angle.RotateTo(
+        this.rotation,
+        this.targetAngle,
+        this.config.rotationLerp * frameScale,
+      );
+    }
+
+    this.syncAttachments();
+  }
+
+  public setWeaponVisual(textureKey: TextureKey): void {
+    if (this.weaponSprite.texture.key !== textureKey) {
+      this.weaponSprite.setTexture(textureKey);
+    }
+  }
+
+  public getMuzzlePosition(muzzleOffsetPx: number): Vector2D {
+    const forwardX = Math.cos(this.rotation);
+    const forwardY = Math.sin(this.rotation);
+    const rightX = -forwardY;
+    const rightY = forwardX;
+    const lateralOffset = 4;
+
+    return {
+      x: this.x + forwardX * muzzleOffsetPx + rightX * lateralOffset,
+      y: this.y + forwardY * muzzleOffsetPx + rightY * lateralOffset,
+    };
   }
 
   /**
@@ -119,12 +180,25 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   private syncAttachments(): void {
-    const forwardOffset = 10;
+    const forwardX = Math.cos(this.rotation);
+    const forwardY = Math.sin(this.rotation);
+    const rightX = -forwardY;
+    const rightY = forwardX;
+
+    const coneOffset = 10;
     this.flashlightCone.setPosition(
-      this.x + Math.cos(this.rotation) * forwardOffset,
-      this.y + Math.sin(this.rotation) * forwardOffset,
+      this.x + forwardX * coneOffset,
+      this.y + forwardY * coneOffset,
     );
     this.flashlightCone.setRotation(this.rotation);
+
+    const weaponForward = 11;
+    const weaponLateral = 4;
+    this.weaponSprite.setPosition(
+      this.x + forwardX * weaponForward + rightX * weaponLateral,
+      this.y + forwardY * weaponForward + rightY * weaponLateral,
+    );
+    this.weaponSprite.setRotation(this.rotation);
   }
 
   private handleDamaged(damageApplied: number, state: HealthState): void {
@@ -141,6 +215,20 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.callbacks.onDamaged?.(damageApplied, state);
   }
 
+  private handleHealed(healApplied: number, state: HealthState): void {
+    if (this.scene && this.isAlive) {
+      this.setTintFill(0x56d364);
+      this.hitFlashTimer?.remove(false);
+      this.hitFlashTimer = this.scene.time.delayedCall(120, () => {
+        if (this.active && this.isAlive) {
+          this.clearTint();
+        }
+      });
+    }
+
+    this.callbacks.onHealed?.(healApplied, state);
+  }
+
   private handleDeath(state: HealthState): void {
     const body = this.body as Phaser.Physics.Arcade.Body | undefined;
     if (body) {
@@ -150,6 +238,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
     this.setTint(0x7d2323);
     this.flashlightCone.setVisible(false);
+    this.weaponSprite.setVisible(false);
     this.callbacks.onDeath?.(state);
   }
 
@@ -157,6 +246,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.hitFlashTimer?.remove(false);
     this.hitFlashTimer = undefined;
     this.flashlightCone.destroy();
+    this.weaponSprite.destroy();
     super.destroy(fromScene);
   }
 }
