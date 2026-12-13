@@ -2,27 +2,36 @@ import Phaser from 'phaser';
 import { computeResponsiveZoom, GAME_SETTINGS } from '@/config/gameConfig';
 import { THEME } from '@/config/theme';
 import { Player } from '@/entities/Player';
+import { getMultiplayerClient } from '@/network/MultiplayerClient';
 import { CombatEffectsSystem } from '@/systems/CombatEffectsSystem';
 import { InputSystem } from '@/systems/InputSystem';
 import { InventorySystem } from '@/systems/InventorySystem';
 import { LootSystem } from '@/systems/LootSystem';
+import { MultiplayerSyncSystem } from '@/systems/MultiplayerSyncSystem';
 import { ProjectileSystem } from '@/systems/ProjectileSystem';
 import { WeaponSystem } from '@/systems/WeaponSystem';
 import { WorldMapSystem } from '@/systems/WorldMapSystem';
 import { ZombieAISystem } from '@/systems/ZombieAISystem';
 import { ZombieSpawnSystem } from '@/systems/ZombieSpawnSystem';
 import { SCENE_KEYS, type WeaponSlotIndex } from '@/types/game.types';
+import type { GameSessionMode } from '@/types/network.types';
 import { HudOverlay } from '@/ui/HudOverlay';
 import { InventoryPanel } from '@/ui/InventoryPanel';
 import { MobileCombatControls } from '@/ui/MobileCombatControls';
 import { VirtualJoystick } from '@/ui/VirtualJoystick';
 
+export interface GameSceneInitData {
+  mode?: GameSessionMode;
+}
+
 /**
  * Primary playable top-down game scene.
  * Coordinates world bounds, player movement & aiming, modular weapon/projectile
- * combat, zombie spawning/AI, loot/inventory systems, and responsive HUD.
+ * combat, zombie spawning/AI, loot/inventory systems, responsive HUD,
+ * and optional co-op player synchronization.
  */
 export class GameScene extends Phaser.Scene {
+  private gameMode: GameSessionMode = 'solo';
   private worldMap!: WorldMapSystem;
   private player!: Player;
   private inputSystem!: InputSystem;
@@ -37,9 +46,15 @@ export class GameScene extends Phaser.Scene {
   private combatEffects!: CombatEffectsSystem;
   private inventorySystem!: InventorySystem;
   private lootSystem!: LootSystem;
+  private multiplayerSync?: MultiplayerSyncSystem;
 
   constructor() {
     super({ key: SCENE_KEYS.GAME });
+  }
+
+  public init(data?: GameSceneInitData): void {
+    this.gameMode = data?.mode === 'multiplayer' ? 'multiplayer' : 'solo';
+    this.multiplayerSync = undefined;
   }
 
   public create(): void {
@@ -77,13 +92,18 @@ export class GameScene extends Phaser.Scene {
 
     this.hud = new HudOverlay(this, {
       onMenuRequested: () => this.returnToMenu(),
-      onRetryRequested: () => this.scene.restart(),
+      onRetryRequested: () => this.scene.restart({ mode: this.gameMode }),
       onWeaponSelected: (slot) => this.handleWeaponSelect(slot),
       onInventoryToggle: () => this.inventoryPanel.toggle(),
     });
 
-    // Spawn survivor in the center of Sector 04 crossroad
-    this.player = new Player(this, world.width / 2, world.height / 2, playerCfg, {
+    const mpClient = this.gameMode === 'multiplayer' ? getMultiplayerClient() : null;
+    const mpSpawn = mpClient?.getLocalPlayer();
+    const spawnX = mpSpawn ? mpSpawn.x : world.width / 2;
+    const spawnY = mpSpawn ? mpSpawn.y : world.height / 2;
+
+    // Spawn survivor in Sector 04 crossroad (or server-assigned co-op spawn slot)
+    this.player = new Player(this, spawnX, spawnY, playerCfg, {
       onDamaged: (_dmg, state) => {
         this.hud.updateHealth(state.current, state.max);
         this.hud.flashDamage();
@@ -168,6 +188,36 @@ export class GameScene extends Phaser.Scene {
     this.inventoryPanel.updateSnapshot(this.inventorySystem.getSnapshot());
     this.syncWeaponHud(this.time.now);
 
+    if (mpClient) {
+      if (!mpClient.isConnected()) {
+        this.handleMultiplayerConnectionLost('Multiplayer room connection is no longer active.');
+      } else {
+        const lobbyState = mpClient.getState();
+        this.hud.setMultiplayerStatus(
+          lobbyState.roomCode,
+          Math.max(1, lobbyState.playerCount),
+          lobbyState.latencyMs,
+        );
+        this.hud.showPickupNotification(`CO-OP MATCH // ROOM ${lobbyState.roomCode}`, '#58a6ff');
+
+        this.multiplayerSync = new MultiplayerSyncSystem(this, mpClient, this.player, {
+          onSquadChanged: (squadCount, latencyMs) => {
+            const current = mpClient.getState();
+            this.hud.setMultiplayerStatus(current.roomCode, squadCount, latencyMs);
+          },
+          onRemotePlayerJoined: (joined) => {
+            this.hud.showPickupNotification(`${joined.displayName} JOINED`, '#58a6ff');
+          },
+          onRemotePlayerLeft: (left) => {
+            this.hud.showPickupNotification(`${left.displayName} LEFT`, '#d99b26');
+          },
+          onConnectionLost: (reason) => {
+            this.handleMultiplayerConnectionLost(reason);
+          },
+        });
+      }
+    }
+
     // Top-down camera following the survivor with smooth lerp
     const cam = this.cameras.main;
     cam.setBounds(0, 0, world.width, world.height);
@@ -180,6 +230,8 @@ export class GameScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.scale.off('resize', this.handleResize, this);
       this.input.keyboard?.off('keydown-ESC', this.returnToMenu, this);
+      this.multiplayerSync?.destroy();
+      this.multiplayerSync = undefined;
       this.projectileSystem.destroy();
       this.combatEffects.destroy();
       this.zombieSpawnSystem.destroy();
@@ -193,6 +245,7 @@ export class GameScene extends Phaser.Scene {
 
     this.player.applyMovement(movementInput);
     this.player.applyAim(combatInput.aimWorldX, combatInput.aimWorldY, movementInput, delta);
+    this.multiplayerSync?.update(time, delta);
 
     this.weaponSystem.update(time, this.player.isAlive);
 
@@ -324,7 +377,20 @@ export class GameScene extends Phaser.Scene {
     this.mobileCombat.resize(gameSize.width, gameSize.height);
   }
 
+  private handleMultiplayerConnectionLost(reason: string): void {
+    this.multiplayerSync?.destroy();
+    this.multiplayerSync = undefined;
+    this.hud.setInteractionPrompt(null);
+    this.mobileCombat.setEnabled(false);
+    this.hud.showConnectionLost(reason);
+  }
+
   private returnToMenu(): void {
+    this.multiplayerSync?.destroy();
+    this.multiplayerSync = undefined;
+    if (this.gameMode === 'multiplayer') {
+      void getMultiplayerClient().leaveRoom();
+    }
     this.scene.start(SCENE_KEYS.MAIN_MENU);
   }
 }

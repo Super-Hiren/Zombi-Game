@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_SETTINGS } from '@/config/gameConfig';
 import { THEME } from '@/config/theme';
-import { MultiplayerClient } from '@/network/MultiplayerClient';
+import { getMultiplayerClient, type MultiplayerClient } from '@/network/MultiplayerClient';
 import { SCENE_KEYS, TEXTURE_KEYS } from '@/types/game.types';
 import { MultiplayerLobbyModal } from '@/ui/MultiplayerLobbyModal';
 
@@ -29,12 +29,16 @@ export class MainMenuScene extends Phaser.Scene {
 
   private multiplayerClient?: MultiplayerClient;
   private lobbyModal?: MultiplayerLobbyModal;
+  private menuUnsubscribers: Array<() => void> = [];
+  private transitioningToGame = false;
 
   constructor() {
     super({ key: SCENE_KEYS.MAIN_MENU });
   }
 
   public create(): void {
+    this.transitioningToGame = false;
+    this.menuUnsubscribers = [];
     this.cameras.main.setBackgroundColor(THEME.colors.bgPrimary);
 
     // Subtle dark asphalt backdrop scrolling slowly for atmosphere
@@ -158,14 +162,36 @@ export class MainMenuScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    this.multiplayerClient = new MultiplayerClient();
+    this.multiplayerClient = getMultiplayerClient();
     this.lobbyModal = new MultiplayerLobbyModal(this.multiplayerClient, {
       onVisibilityChanged: (open) => {
         if (this.input.keyboard) {
           this.input.keyboard.enabled = !open;
         }
       },
+      onEnterMatchRequested: () => {
+        this.enterMultiplayerMatch();
+      },
     });
+
+    this.menuUnsubscribers.push(
+      this.multiplayerClient.subscribe((state) => {
+        if (state.status === 'connected' && state.roomCode) {
+          this.coopLabel.setText(
+            state.roomStatus === 'playing'
+              ? `REJOIN MATCH (${state.roomCode})`
+              : `CO-OP LOBBY (${state.roomCode})`,
+          );
+        } else {
+          this.coopLabel.setText('CO-OP LOBBY (ONLINE)');
+        }
+      }),
+      this.multiplayerClient.subscribeMatchEvents((event) => {
+        if (event.type === 'match_started' && !this.lobbyModal?.getIsOpen()) {
+          this.enterMultiplayerMatch();
+        }
+      }),
+    );
 
     // Allow Enter / Space to launch solo directly on desktop when modal is closed
     this.input.keyboard?.on('keydown-ENTER', this.handleSoloShortcut, this);
@@ -181,8 +207,11 @@ export class MainMenuScene extends Phaser.Scene {
       if (this.input.keyboard) {
         this.input.keyboard.enabled = true;
       }
+      for (const unsub of this.menuUnsubscribers) {
+        unsub();
+      }
+      this.menuUnsubscribers = [];
       this.lobbyModal?.destroy();
-      void this.multiplayerClient?.leaveRoom();
     });
   }
 
@@ -199,9 +228,22 @@ export class MainMenuScene extends Phaser.Scene {
   }
 
   private startSoloGame(): void {
+    if (this.transitioningToGame) {
+      return;
+    }
+    this.transitioningToGame = true;
     this.lobbyModal?.close();
     void this.multiplayerClient?.leaveRoom();
-    this.scene.start(SCENE_KEYS.GAME);
+    this.scene.start(SCENE_KEYS.GAME, { mode: 'solo' });
+  }
+
+  private enterMultiplayerMatch(): void {
+    if (this.transitioningToGame || !this.multiplayerClient?.isConnected()) {
+      return;
+    }
+    this.transitioningToGame = true;
+    this.lobbyModal?.close();
+    this.scene.start(SCENE_KEYS.GAME, { mode: 'multiplayer' });
   }
 
   private openCoopLobby(): void {

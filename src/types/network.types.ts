@@ -1,5 +1,16 @@
 export type NetworkConnectionStatus = 'disconnected' | 'connecting' | 'connected' | 'error';
 
+export type PlayerMovementState = 'idle' | 'moving';
+
+export type GameSessionMode = 'solo' | 'multiplayer';
+
+export interface PlayerMovePayload {
+  x: number;
+  y: number;
+  rotation: number;
+  movementState: PlayerMovementState;
+}
+
 export interface NetworkPlayerInfo {
   id: string;
   sessionId: string;
@@ -7,6 +18,10 @@ export interface NetworkPlayerInfo {
   isHost: boolean;
   isConnected: boolean;
   joinedAt: number;
+  x: number;
+  y: number;
+  rotation: number;
+  movementState: PlayerMovementState;
 }
 
 export interface NetworkLobbyState {
@@ -21,6 +36,7 @@ export interface NetworkLobbyState {
   latencyMs: number | null;
   players: NetworkPlayerInfo[];
   errorMessage: string | null;
+  matchStartedBy: string | null;
 }
 
 export interface RemotePlayerSchema {
@@ -30,6 +46,10 @@ export interface RemotePlayerSchema {
   isHost: boolean;
   isConnected: boolean;
   joinedAt: number;
+  x: number;
+  y: number;
+  rotation: number;
+  movementState: string;
 }
 
 export interface RemotePlayersCollection {
@@ -45,5 +65,6 @@ export interface ZombieSurvivalRoomSchema {
   maxPlayers: number;
   playerCount: number;
   serverTime: number;
+  matchStartedAt: number;
   players: RemotePlayersCollection;
 }

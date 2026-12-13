@@ -316,6 +316,12 @@ body {
   border: 1px solid rgba(88, 166, 255, 0.28);
 }
 
+.dz-sync-note-active {
+  color: #7ee787;
+  background: rgba(63, 185, 80, 0.14);
+  border-color: rgba(63, 185, 80, 0.5);
+}
+
 @media (max-width: 480px) {
   .dz-lobby-card {
     padding: 14px;

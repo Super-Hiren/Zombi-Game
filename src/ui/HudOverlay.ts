@@ -51,6 +51,7 @@ export class HudOverlay {
   private readonly pickupToastText: Phaser.GameObjects.Text;
   private readonly hintText: Phaser.GameObjects.Text;
   private downOverlay?: Phaser.GameObjects.Container;
+  private disconnectOverlay?: Phaser.GameObjects.Container;
 
   private currentBarMaxWidth = 224;
   private lastHealthRatio = 1;
@@ -417,6 +418,63 @@ export class HudOverlay {
     });
   }
 
+  public setMultiplayerStatus(
+    roomCode: string,
+    squadCount: number,
+    latencyMs: number | null,
+  ): void {
+    const pingText = latencyMs !== null ? ` • ${latencyMs}ms` : '';
+    this.sectorText
+      .setFontSize('11px')
+      .setText(`CO-OP [${roomCode}] • SQD ${squadCount}/4${pingText}`);
+  }
+
+  public showConnectionLost(reason: string): void {
+    if (this.disconnectOverlay) {
+      return;
+    }
+
+    const width = this.scene.scale.width;
+    const height = this.scene.scale.height;
+
+    const backdrop = this.scene.add
+      .rectangle(0, 0, width, height, 0x06080b, 0.78)
+      .setOrigin(0.5)
+      .setInteractive();
+
+    const panel = this.scene.add
+      .rectangle(0, 0, 350, 200, THEME.colors.bgSecondary, 0.96)
+      .setStrokeStyle(2, THEME.colors.hazardYellow, 0.95);
+
+    const title = this.scene.add
+      .text(0, -56, 'CONNECTION LOST', {
+        fontFamily: THEME.fonts.display,
+        fontSize: '24px',
+        fontStyle: 'bold',
+        color: THEME.hex.accentWarning,
+      })
+      .setOrigin(0.5);
+
+    const sub = this.scene.add
+      .text(0, -14, reason || 'Disconnected from multiplayer room.', {
+        fontFamily: THEME.fonts.mono,
+        fontSize: '12px',
+        color: THEME.hex.textMuted,
+        align: 'center',
+        wordWrap: { width: 300 },
+      })
+      .setOrigin(0.5);
+
+    const menuBtn = this.createModalButton(0, 50, 'MENU', THEME.colors.dangerRed, () => {
+      this.callbacks.onMenuRequested();
+    });
+
+    this.disconnectOverlay = this.scene.add
+      .container(width / 2, height / 2, [backdrop, panel, title, sub, menuBtn])
+      .setScrollFactor(0)
+      .setDepth(125);
+  }
+
   public showSurvivorDown(): void {
     if (this.downOverlay) {
       return;
@@ -508,6 +566,12 @@ export class HudOverlay {
     if (this.downOverlay) {
       this.downOverlay.setPosition(width / 2, height / 2);
       const backdrop = this.downOverlay.list[0] as Phaser.GameObjects.Rectangle | undefined;
+      backdrop?.setSize(width, height);
+    }
+
+    if (this.disconnectOverlay) {
+      this.disconnectOverlay.setPosition(width / 2, height / 2);
+      const backdrop = this.disconnectOverlay.list[0] as Phaser.GameObjects.Rectangle | undefined;
       backdrop?.setSize(width, height);
     }
   }

@@ -3,11 +3,12 @@ import type { NetworkLobbyState } from '@/types/network.types';
 
 export interface MultiplayerLobbyModalCallbacks {
   onVisibilityChanged?: (open: boolean) => void;
+  onEnterMatchRequested?: () => void;
 }
 
 /**
  * Responsive HTML overlay modal hosted over the MainMenuScene canvas
- * providing real Create Room / Join by Code / Player List controls.
+ * providing real Create Room / Join by Code / Player List / Match Entry controls.
  */
 export class MultiplayerLobbyModal {
   private readonly client: MultiplayerClient;
@@ -24,11 +25,15 @@ export class MultiplayerLobbyModal {
   private playerCountEl: HTMLSpanElement | null = null;
   private latencyEl: HTMLSpanElement | null = null;
   private playerListEl: HTMLUListElement | null = null;
+  private syncNoticeEl: HTMLDivElement | null = null;
+  private startMatchBtnEl: HTMLButtonElement | null = null;
   private serverBadgeEl: HTMLDivElement | null = null;
   private createBtnEl: HTMLButtonElement | null = null;
   private joinBtnEl: HTMLButtonElement | null = null;
 
-  private unsubscribe: (() => void) | null = null;
+  private unsubscribeState: (() => void) | null = null;
+  private unsubscribeMatchEvents: (() => void) | null = null;
+  private autoEnterTimerId: number | null = null;
   private isOpen = false;
 
   constructor(
@@ -46,7 +51,14 @@ export class MultiplayerLobbyModal {
 
     this.isOpen = true;
     this.buildDom();
-    this.unsubscribe = this.client.subscribe((state) => this.renderState(state));
+    this.unsubscribeState = this.client.subscribe((state) => this.renderState(state));
+    this.unsubscribeMatchEvents = this.client.subscribeMatchEvents((event) => {
+      if (event.type === 'match_started') {
+        this.scheduleAutoEnter();
+      } else if (event.type === 'disconnected') {
+        this.clearAutoEnterTimer();
+      }
+    });
     this.callbacks.onVisibilityChanged?.(true);
   }
 
@@ -56,8 +68,11 @@ export class MultiplayerLobbyModal {
     }
 
     this.isOpen = false;
-    this.unsubscribe?.();
-    this.unsubscribe = null;
+    this.clearAutoEnterTimer();
+    this.unsubscribeState?.();
+    this.unsubscribeState = null;
+    this.unsubscribeMatchEvents?.();
+    this.unsubscribeMatchEvents = null;
     this.overlayEl?.remove();
     this.overlayEl = null;
     this.callbacks.onVisibilityChanged?.(false);
@@ -231,23 +246,57 @@ export class MultiplayerLobbyModal {
 
     const syncNotice = document.createElement('div');
     syncNotice.className = 'dz-sync-note';
-    syncNotice.textContent =
-      'Connected to authoritative Colyseus lobby room. Full co-op gameplay sync arrives in the next milestone.';
+    syncNotice.textContent = 'Connected to co-op lobby. Waiting for match start.';
+    this.syncNoticeEl = syncNotice;
+
+    const startMatchBtn = document.createElement('button');
+    startMatchBtn.type = 'button';
+    startMatchBtn.className = 'dz-btn dz-btn-primary';
+    startMatchBtn.textContent = 'START MATCH';
+    startMatchBtn.addEventListener('click', () => {
+      const current = this.client.getState();
+      if (current.roomStatus === 'playing') {
+        this.clearAutoEnterTimer();
+        this.callbacks.onEnterMatchRequested?.();
+      } else if (this.client.isHost()) {
+        this.client.startMatch();
+      }
+    });
+    this.startMatchBtnEl = startMatchBtn;
 
     const leaveBtn = document.createElement('button');
     leaveBtn.type = 'button';
     leaveBtn.className = 'dz-btn dz-btn-danger';
     leaveBtn.textContent = 'LEAVE ROOM';
     leaveBtn.addEventListener('click', () => {
+      this.clearAutoEnterTimer();
       void this.client.leaveRoom();
     });
 
-    roomView.append(roomMeta, listHeader, playerList, syncNotice, leaveBtn);
+    roomView.append(roomMeta, listHeader, playerList, syncNotice, startMatchBtn, leaveBtn);
 
     card.append(header, errorBox, entryView, roomView);
     overlay.append(card);
     document.body.append(overlay);
     this.overlayEl = overlay;
+  }
+
+  private scheduleAutoEnter(): void {
+    this.clearAutoEnterTimer();
+    const delayMs = this.client.isHost() ? 120 : 450;
+    this.autoEnterTimerId = window.setTimeout(() => {
+      this.autoEnterTimerId = null;
+      if (this.isOpen && this.client.isConnected()) {
+        this.callbacks.onEnterMatchRequested?.();
+      }
+    }, delayMs);
+  }
+
+  private clearAutoEnterTimer(): void {
+    if (this.autoEnterTimerId !== null) {
+      window.clearTimeout(this.autoEnterTimerId);
+      this.autoEnterTimerId = null;
+    }
   }
 
   private renderState(state: NetworkLobbyState): void {
@@ -293,6 +342,46 @@ export class MultiplayerLobbyModal {
         this.latencyEl.textContent =
           state.latencyMs !== null ? `PING: ${state.latencyMs} ms` : 'PING: --';
       }
+
+      const localPlayer = state.players.find(
+        (p) => p.sessionId === state.localSessionId || (state.localPlayerId && p.id === state.localPlayerId),
+      );
+      const isHost = Boolean(localPlayer?.isHost);
+      const isPlaying = state.roomStatus === 'playing';
+
+      if (this.syncNoticeEl) {
+        this.syncNoticeEl.className = isPlaying
+          ? 'dz-sync-note dz-sync-note-active'
+          : 'dz-sync-note';
+        if (isPlaying) {
+          this.syncNoticeEl.textContent = state.matchStartedBy
+            ? `HOST (${state.matchStartedBy}) STARTED THE MATCH! ENTERING DEADZONE...`
+            : 'MATCH IN PROGRESS — CLICK ENTER MATCH TO DEPLOY INTO SECTOR 04.';
+        } else if (isHost) {
+          this.syncNoticeEl.textContent =
+            'You are the room host. Click START MATCH when your squad is ready.';
+        } else {
+          this.syncNoticeEl.textContent =
+            'Connected to lobby. Waiting for the room host to start the match.';
+        }
+      }
+
+      if (this.startMatchBtnEl) {
+        if (isPlaying) {
+          this.startMatchBtnEl.disabled = false;
+          this.startMatchBtnEl.className = 'dz-btn dz-btn-primary';
+          this.startMatchBtnEl.textContent = 'ENTER MATCH';
+        } else if (isHost) {
+          this.startMatchBtnEl.disabled = false;
+          this.startMatchBtnEl.className = 'dz-btn dz-btn-primary';
+          this.startMatchBtnEl.textContent = 'START MATCH';
+        } else {
+          this.startMatchBtnEl.disabled = true;
+          this.startMatchBtnEl.className = 'dz-btn dz-btn-secondary';
+          this.startMatchBtnEl.textContent = 'WAITING FOR HOST...';
+        }
+      }
+
       if (this.playerListEl) {
         this.playerListEl.replaceChildren();
         for (const player of state.players) {

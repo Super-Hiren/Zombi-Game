@@ -1,6 +1,9 @@
 export const MULTIPLAYER_ROOM_NAME = 'zombie_survival';
 export const MULTIPLAYER_ROOM_CODE_LENGTH = 6;
 export const MULTIPLAYER_MAX_PLAYERS = 4;
+export const MULTIPLAYER_MOVE_SEND_INTERVAL_MS = 50; // 20 Hz local movement updates
+export const MULTIPLAYER_POSITION_EPSILON_PX = 0.5;
+export const MULTIPLAYER_ROTATION_EPSILON_RAD = 0.015;
 
 /**
  * Resolves the Colyseus WebSocket endpoint from Vite environment variables
