@@ -28,6 +28,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
   private readonly callbacks: PlayerCallbacks;
   private hitFlashTimer?: Phaser.Time.TimerEvent;
   private targetAngle = 0;
+  private stridePhase = 0;
 
   constructor(
     scene: Phaser.Scene,
@@ -56,11 +57,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     const offset = (this.width - config.bodyRadius * 2) / 2;
     body.setCircle(config.bodyRadius, offset, offset);
 
-    // Subtle atmospheric headlamp cone (visual only)
+    // Subtle atmospheric headlamp beam (additive volumetric highlight)
     this.flashlightCone = scene.add
       .image(x, y, TEXTURE_KEYS.FLASHLIGHT_CONE)
       .setOrigin(0, 0.5)
       .setDepth(9)
+      .setAlpha(0.18)
       .setBlendMode(Phaser.BlendModes.ADD);
 
     // Equipped weapon silhouette positioned at the survivor's hands
@@ -108,6 +110,15 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
       }
     } else {
       body.setAcceleration(0, 0);
+    }
+
+    const speed = body.velocity.length();
+    if (speed > 18) {
+      this.stridePhase += 0.22;
+      const pulse = Math.sin(this.stridePhase) * 0.032;
+      this.setScale(1 + pulse, 1 - pulse);
+    } else {
+      this.setScale(1, 1);
     }
 
     this.syncAttachments();

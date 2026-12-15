@@ -39,11 +39,11 @@ export const GAME_SETTINGS: GameSettings = {
     maxSpawnAttempts: 24,
   },
   camera: {
-    followLerpX: 0.12,
-    followLerpY: 0.12,
-    baseReferenceWidth: 1280,
-    minZoom: 0.72,
-    maxZoom: 1.15,
+    followLerpX: 0.14,
+    followLerpY: 0.14,
+    baseReferenceWidth: 1180,
+    minZoom: 0.82,
+    maxZoom: 1.24,
   },
 };
 

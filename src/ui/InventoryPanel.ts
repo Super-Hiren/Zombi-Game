@@ -171,12 +171,15 @@ export class InventoryPanel {
 
   public resize(width: number, height: number): void {
     const compact = width < 520;
-    const margin = compact ? 10 : 16;
+    const margin = compact ? 12 : 18;
     const panelWidth = 228;
 
     if (width < 680) {
-      this.root.setScale(compact ? 0.88 : 0.94);
-      this.root.setPosition(margin, Math.min(height - 210, margin + 122));
+      const invScale = compact ? 0.84 : 0.92;
+      this.root.setScale(invScale);
+      const x = Math.max(margin, width - margin - panelWidth * invScale);
+      const y = Math.min(height - 196 * invScale - margin, margin + 48);
+      this.root.setPosition(x, Math.max(margin + 46, y));
     } else {
       this.root.setScale(1);
       this.root.setPosition(width - margin - panelWidth, margin + 48);

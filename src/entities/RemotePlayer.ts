@@ -29,6 +29,7 @@ export class RemotePlayer {
   private movementState: PlayerMovementState;
   private isConnected: boolean;
   private displayName: string;
+  private stridePhase = 0;
   private destroyed = false;
 
   constructor(scene: Phaser.Scene, initial: NetworkPlayerInfo) {
@@ -50,7 +51,7 @@ export class RemotePlayer {
       .image(initial.x, initial.y, TEXTURE_KEYS.FLASHLIGHT_CONE)
       .setOrigin(0, 0.5)
       .setDepth(9)
-      .setAlpha(0.45)
+      .setAlpha(0.16)
       .setBlendMode(Phaser.BlendModes.ADD);
 
     this.sprite = scene.add
@@ -139,6 +140,14 @@ export class RemotePlayer {
       );
     }
 
+    if (this.movementState === 'moving' && this.isConnected) {
+      this.stridePhase += deltaMs * 0.014;
+      const pulse = Math.sin(this.stridePhase) * 0.03;
+      this.sprite.setScale(1 + pulse, 1 - pulse);
+    } else {
+      this.sprite.setScale(1, 1);
+    }
+
     this.syncAttachments();
   }
 
@@ -150,7 +159,7 @@ export class RemotePlayer {
     const activeAlpha = this.isConnected ? 1 : 0.45;
     this.sprite.setAlpha(activeAlpha);
     this.weaponSprite.setAlpha(activeAlpha);
-    this.flashlightCone.setAlpha(this.isConnected ? 0.45 : 0.15);
+    this.flashlightCone.setAlpha(this.isConnected ? 0.16 : 0.06);
     this.teamRing.setStrokeStyle(
       1.5,
       this.movementState === 'moving' ? 0x56d364 : 0x58a6ff,

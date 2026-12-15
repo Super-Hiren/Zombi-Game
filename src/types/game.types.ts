@@ -16,9 +16,17 @@ export const TEXTURE_KEYS = {
   PLAYER_SURVIVOR: 'player-survivor',
   ZOMBIE_WALKER: 'zombie-walker',
   GROUND_ASPHALT: 'ground-asphalt',
+  GROUND_CONCRETE: 'ground-concrete',
   CRATE_PROP: 'crate-prop',
   BARRIER_PROP: 'barrier-prop',
+  CAR_SEDAN_WRECK: 'car-sedan-wreck',
+  CAR_TACTICAL_WRECK: 'car-tactical-wreck',
+  BUILDING_WALL: 'building-wall',
+  DEBRIS_BARREL: 'debris-barrel',
+  STREET_LIGHT: 'street-light',
   FLASHLIGHT_CONE: 'flashlight-cone',
+  LIGHT_AURA: 'light-aura',
+  LIGHT_POOL: 'light-pool',
   BULLET_TRACER: 'bullet-tracer',
   MUZZLE_FLASH: 'muzzle-flash',
   PARTICLE_DOT: 'particle-dot',
@@ -118,7 +126,7 @@ export interface WorldConfig {
 export interface PropPlacement {
   x: number;
   y: number;
-  kind: 'crate' | 'barrier';
+  kind: 'crate' | 'barrier' | 'car_sedan' | 'car_tactical' | 'building_wall' | 'barrel';
   angleDeg?: number;
 }
 

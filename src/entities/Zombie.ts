@@ -28,6 +28,7 @@ export class Zombie extends Phaser.Physics.Arcade.Sprite {
   private hitFlashTimer?: Phaser.Time.TimerEvent;
   private lastAttackAtMs = -Infinity;
   private knockbackUntilMs = 0;
+  private shamblePhase = 0;
   private deathStarted = false;
 
   constructor(
@@ -89,8 +90,12 @@ export class Zombie extends Phaser.Physics.Arcade.Sprite {
       const vy = (dy / distance) * this.config.moveSpeed;
       body.setVelocity(vx, vy);
       this.rotateToward(Math.atan2(dy, dx), deltaMs);
+      this.shamblePhase += deltaMs * 0.011;
+      const sway = Math.sin(this.shamblePhase) * 0.04;
+      this.setScale(1 + sway, 1 - sway);
     } else {
       body.setVelocity(0, 0);
+      this.setScale(1, 1);
     }
 
     this.syncHealthBar();
@@ -121,6 +126,7 @@ export class Zombie extends Phaser.Physics.Arcade.Sprite {
 
     const body = this.body as Phaser.Physics.Arcade.Body;
     body.setVelocity(0, 0);
+    this.setScale(1, 1);
     this.syncHealthBar();
   }
 

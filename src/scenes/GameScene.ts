@@ -6,6 +6,7 @@ import { getMultiplayerClient } from '@/network/MultiplayerClient';
 import { CombatEffectsSystem } from '@/systems/CombatEffectsSystem';
 import { InputSystem } from '@/systems/InputSystem';
 import { InventorySystem } from '@/systems/InventorySystem';
+import { LightingSystem } from '@/systems/LightingSystem';
 import { LootSystem } from '@/systems/LootSystem';
 import { MultiplayerSyncSystem } from '@/systems/MultiplayerSyncSystem';
 import { ProjectileSystem } from '@/systems/ProjectileSystem';
@@ -46,6 +47,7 @@ export class GameScene extends Phaser.Scene {
   private combatEffects!: CombatEffectsSystem;
   private inventorySystem!: InventorySystem;
   private lootSystem!: LootSystem;
+  private lightingSystem!: LightingSystem;
   private multiplayerSync?: MultiplayerSyncSystem;
 
   constructor() {
@@ -77,6 +79,7 @@ export class GameScene extends Phaser.Scene {
     );
 
     this.worldMap = new WorldMapSystem(this, world);
+    this.lightingSystem = new LightingSystem(this, this.worldMap.streetLightPositions);
     this.combatEffects = new CombatEffectsSystem(this);
     this.weaponSystem = new WeaponSystem();
     this.inventorySystem = new InventorySystem();
@@ -107,7 +110,6 @@ export class GameScene extends Phaser.Scene {
       onDamaged: (_dmg, state) => {
         this.hud.updateHealth(state.current, state.max);
         this.hud.flashDamage();
-        this.cameras.main.shake(110, 0.0045);
       },
       onHealed: (_healed, state) => {
         this.hud.updateHealth(state.current, state.max);
@@ -232,6 +234,7 @@ export class GameScene extends Phaser.Scene {
       this.input.keyboard?.off('keydown-ESC', this.returnToMenu, this);
       this.multiplayerSync?.destroy();
       this.multiplayerSync = undefined;
+      this.lightingSystem.destroy();
       this.projectileSystem.destroy();
       this.combatEffects.destroy();
       this.zombieSpawnSystem.destroy();
@@ -314,6 +317,13 @@ export class GameScene extends Phaser.Scene {
       this.zombieSpawnSystem.getActiveZombies(),
     );
 
+    this.lightingSystem.update(
+      this.player.x,
+      this.player.y,
+      this.player.rotation,
+      this.player.isAlive,
+    );
+
     this.hud.updateTelemetry(this.player.x, this.player.y, this.player.getCurrentSpeed());
     this.hud.updateHostilesAndCoins(
       this.zombieSpawnSystem.getActiveCount(),
@@ -372,6 +382,7 @@ export class GameScene extends Phaser.Scene {
 
   private handleResize(gameSize: Phaser.Structs.Size): void {
     this.cameras.main.setZoom(computeResponsiveZoom(gameSize.width, gameSize.height));
+    this.lightingSystem.resize(gameSize.width, gameSize.height);
     this.hud.resize(gameSize.width, gameSize.height);
     this.inventoryPanel.resize(gameSize.width, gameSize.height);
     this.mobileCombat.resize(gameSize.width, gameSize.height);
